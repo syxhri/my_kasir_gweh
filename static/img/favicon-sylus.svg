@@ -1,0 +1,45 @@
+<svg viewBox="10 10 120 102" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <!-- Telinga Kiri (Bulu Putih + Merah Ruby Gelap) -->
+  <path d="M22 56C14 34 21 15 38 14c13-1 23 13 25 25Z" fill="#FFFFFF" stroke="#18141E" stroke-width="4.2" stroke-linejoin="round"/>
+  <path d="M27 50c-5-14-1-25 10-26 8-1 15 8 17 18Z" fill="#B80C24" stroke="#18141E" stroke-width="2.6" stroke-linejoin="round"/>
+
+  <!-- Telinga Kanan (Bulu Putih + Merah Ruby Gelap) -->
+  <path d="M118 56c8-22 1-41-16-42-13-1-23 13-25 25Z" fill="#FFFFFF" stroke="#18141E" stroke-width="4.2" stroke-linejoin="round"/>
+  <path d="M113 50c5-14 1-25-10-26-8-1-15 8-17 18Z" fill="#B80C24" stroke="#18141E" stroke-width="2.6" stroke-linejoin="round"/>
+
+  <!-- Telinga boneka kiri-kanan merona -->
+  <circle cx="24" cy="81" r="8.5" fill="#FFB3C1" stroke="#18141E" stroke-width="3.2"/>
+  <circle cx="116" cy="81" r="8.5" fill="#FFB3C1" stroke="#18141E" stroke-width="3.2"/>
+
+  <!-- Bayangan kepala plushie -->
+  <path d="M25 70c0-25 19-43 45-43s45 18 45 43c0 22-14 36-45 36S25 92 25 70Z" fill="#18141E" transform="translate(3, 3)"/>
+
+  <!-- Wajah plushie putih-peach -->
+  <path d="M25 70c0-25 19-43 45-43s45 18 45 43c0 22-14 36-45 36S25 92 25 70Z" fill="#FFF1EE" stroke="#18141E" stroke-width="4.2"/>
+
+  <!-- Rambut putih fluffy berombak Sylus -->
+  <path d="M20 73c-5-11-1-26 9-33 4-14 21-22 41-22s37 8 41 22c10 7 14 22 9 33-5-8-10-12-13-14-1 9-6 15-12 17-2-8-6-14-12-17-2 10-9 18-19 20 2-7 1-13-2-16-6 10-14 15-25 15-2-5-2-10-1-13-6 6-11 8-16 8Z"
+        fill="#FFFFFF" stroke="#18141E" stroke-width="4" stroke-linejoin="round"/>
+
+  <!-- Garis bordir perak rambut -->
+  <path d="M44 44c4 9 9 14 17 16M70 33c-3 9 0 17 8 22M94 43c-2 9-6 14-13 17M56 39c2 6 5 10 9 12" stroke="#AEB7CA" stroke-width="2.6" stroke-linecap="round"/>
+
+  <!-- Pipi & hidung merona -->
+  <ellipse cx="42" cy="86" rx="8.5" ry="4.8" fill="#FF859D" opacity="0.82"/>
+  <ellipse cx="98" cy="86" rx="8.5" ry="4.8" fill="#FF859D" opacity="0.82"/>
+  <ellipse cx="70" cy="79" rx="6.5" ry="3.4" fill="#FF9EB0" opacity="0.65"/>
+
+  <!-- Mata sklera putih + iris merah ruby -->
+  <ellipse cx="52" cy="79" rx="6.5" ry="6.8" fill="#FFFFFF" stroke="#18141E" stroke-width="2.6"/>
+  <circle cx="52" cy="79" r="4.4" fill="#B80C24"/>
+  <circle cx="53.6" cy="77" r="1.4" fill="#FFFFFF"/>
+  <path d="M43 73l16 2.8" stroke="#18141E" stroke-width="3.2" stroke-linecap="round"/>
+
+  <ellipse cx="88" cy="79" rx="6.5" ry="6.8" fill="#FFFFFF" stroke="#18141E" stroke-width="2.6"/>
+  <circle cx="88" cy="79" r="4.4" fill="#B80C24"/>
+  <circle cx="89.6" cy="77" r="1.4" fill="#FFFFFF"/>
+  <path d="M97 73l-16 2.8" stroke="#18141E" stroke-width="3.2" stroke-linecap="round"/>
+
+  <!-- Senyum kecil -->
+  <path d="M64 89c2.2 4.2 9.8 4.2 12 0" fill="#C8142E" stroke="#18141E" stroke-width="2.6" stroke-linecap="round"/>
+</svg>
