@@ -1,0 +1,99 @@
+{% extends 'base.html' %}
+{% from '_icons.html' import icon, empty_doodle %}
+
+{% block title %}Kelola Pengguna - Kasir Toko OOP{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4 nb-pop-in">
+    <h2 class="mb-0">Kelola Pengguna</h2>
+    <span class="nb-badge nb-bg-cyan">
+        {{ pengguna|length }} akun terdaftar
+    </span>
+</div>
+
+<div class="nb-card mb-4 nb-pop-in">
+    <div class="nb-card-header nb-bg-cyan">
+        <h5>{{ icon('plus', 'nb-icon-lg') }} <span>Tambah Pengguna Baru</span></h5>
+    </div>
+    <div class="card-body p-4">
+        <form action="{{ url_for('pengguna_page') }}" method="post" class="row g-3">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+            <div class="col-md-3">
+                <label class="form-label">Nama Lengkap</label>
+                <input type="text" name="nama_lengkap" class="form-control" maxlength="100" required placeholder="Nama petugas">
+            </div>
+            <div class="col-md-2">
+                <label class="form-label">Username</label>
+                <input type="text" name="username" class="form-control nb-mono" minlength="3" maxlength="50" required placeholder="username">
+            </div>
+            <div class="col-md-2">
+                <label class="form-label">Peran</label>
+                <select name="role" class="form-select" required>
+                    <option value="kasir">Petugas Kasir</option>
+                    <option value="admin">Administrator</option>
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label">Kata Sandi</label>
+                <input type="password" name="password" class="form-control" minlength="6" required placeholder="Min. 6 karakter">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">Konfirmasi Sandi</label>
+                <input type="password" name="konfirmasi_password" class="form-control" minlength="6" required placeholder="Ulangi kata sandi">
+            </div>
+            <div class="col-12">
+                <button type="submit" class="nb-btn nb-btn-pink">
+                    {{ icon('plus') }} <span>Simpan Pengguna</span>
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="nb-card nb-pop-in">
+    <div class="nb-card-header nb-bg-purple">
+        <h5>{{ icon('users', 'nb-icon-lg') }} <span>Daftar Akun Sistem</span></h5>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table nb-table align-middle">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Username</th>
+                        <th>Nama Lengkap</th>
+                        <th>Peran</th>
+                        <th>Dibuat</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for u in pengguna %}
+                    <tr>
+                        <td data-label="ID" class="nb-mono fw-bold">#{{ u.id }}</td>
+                        <td data-label="Username"><span class="nb-code-pill">{{ u.username }}</span></td>
+                        <td data-label="Nama Lengkap" class="fw-bold">{{ u.nama_lengkap }}</td>
+                        <td data-label="Peran">
+                            {% if u.role == 'admin' %}
+                                <span class="nb-badge nb-bg-pink">Administrator</span>
+                            {% else %}
+                                <span class="nb-badge nb-bg-cyan">Petugas Kasir</span>
+                            {% endif %}
+                        </td>
+                        <td data-label="Dibuat" class="nb-mono small">{{ u.created_at }}</td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="5" class="nb-empty-cell">
+                            <div class="nb-empty-box">
+                                {{ empty_doodle(96) }}
+                                <h5 class="mt-2 mb-0">Belum ada pengguna terdaftar.</h5>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

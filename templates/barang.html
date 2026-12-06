@@ -1,0 +1,183 @@
+{% extends 'base.html' %}
+{% from '_icons.html' import icon, empty_doodle %}
+
+{% block title %}{{ 'Master Barang' if is_admin else 'Cek Stok Barang' }} - Kasir Toko OOP{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4 nb-pop-in">
+    <h2 class="mb-0">{{ 'Master Barang' if is_admin else 'Daftar Stok Barang' }}</h2>
+    <span class="nb-badge nb-bg-cyan">
+        {{ barang|length }} item terdaftar
+    </span>
+</div>
+
+{% if is_admin %}
+<div class="nb-card mb-4 nb-pop-in">
+    <div class="nb-card-header nb-bg-cyan">
+        <h5>{{ icon('plus', 'nb-icon-lg') }} <span>Tambah Barang Baru</span></h5>
+    </div>
+    <div class="card-body p-4">
+        <form action="{{ url_for('masterbarang') }}" method="post" class="row g-3">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+            <div class="col-md-2">
+                <label class="form-label">Kode Barang</label>
+                <input type="text" name="kode_barang" class="form-control nb-mono" maxlength="15" required placeholder="BRG001">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">Nama Barang</label>
+                <input type="text" name="nama" class="form-control" maxlength="100" required placeholder="Nama barang">
+            </div>
+            <div class="col-md-2">
+                <label class="form-label">Merk</label>
+                <input type="text" name="merk" class="form-control" maxlength="100" value="" placeholder="Merk barang">
+            </div>
+            <div class="col-md-2">
+                <label class="form-label">Harga Beli</label>
+                <input type="number" name="harga_beli" class="form-control nb-mono" min="0" required placeholder="2000">
+            </div>
+            <div class="col-md-2">
+                <label class="form-label">Harga Jual</label>
+                <input type="number" name="harga_jual" class="form-control nb-mono" min="0" required placeholder="3500">
+            </div>
+            <div class="col-md-1">
+                <label class="form-label">Stok</label>
+                <input type="number" name="stok" class="form-control nb-mono" min="0" value="0" required>
+            </div>
+            <div class="col-12">
+                <button type="submit" class="nb-btn nb-btn-pink">
+                    {{ icon('plus') }} <span>Simpan Barang</span>
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endif %}
+
+<div class="nb-card nb-pop-in">
+    <div class="nb-card-header nb-bg-purple">
+        <h5>{{ icon('box', 'nb-icon-lg') }} <span>Daftar Barang</span></h5>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table nb-table align-middle">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Kode</th>
+                        <th>Nama</th>
+                        <th>Merk</th>
+                        {% if is_admin %}<th class="text-end">Harga Beli</th>{% endif %}
+                        <th class="text-end">Harga Jual</th>
+                        <th class="text-center">Stok</th>
+                        {% if is_admin %}<th class="text-center">Aksi</th>{% endif %}
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in barang %}
+                    <tr>
+                        <td data-label="ID" class="nb-mono fw-bold">#{{ item.id }}</td>
+                        <td data-label="Kode"><span class="nb-code-pill">{{ item.kode_barang }}</span></td>
+                        <td data-label="Nama" class="fw-bold">{{ item.nama }}</td>
+                        <td data-label="Merk">{{ item.merk or '-' }}</td>
+                        {% if is_admin %}<td data-label="Harga Beli" class="text-end nb-mono">Rp {{ "{:,}".format(item.harga_beli) }}</td>{% endif %}
+                        <td data-label="Harga Jual" class="text-end nb-mono fw-bold">Rp {{ "{:,}".format(item.harga_jual) }}</td>
+                        <td data-label="Stok" class="text-center">
+                            {% if item.stok == 0 %}
+                                <span class="nb-badge nb-bg-crimson">{{ item.stok }} (Habis)</span>
+                            {% elif item.stok <= 5 %}
+                                <span class="nb-badge nb-bg-pink">{{ item.stok }} (Menipis)</span>
+                            {% else %}
+                                <span class="nb-badge nb-bg-mint">{{ item.stok }} (Tersedia)</span>
+                            {% endif %}
+                        </td>
+                        {% if is_admin %}
+                        <td data-label="Aksi" class="text-center">
+                            <div class="d-inline-flex gap-1">
+                                <button type="button" class="nb-btn nb-btn-sm nb-btn-cyan" data-bs-toggle="modal" data-bs-target="#editBarang{{ item.id }}">
+                                    {{ icon('edit') }} <span>Ubah</span>
+                                </button>
+                                <form action="{{ url_for('hapus_barang', id_barang=item.id) }}" method="post" class="d-inline" onsubmit="return confirm('Apakah Anda yakin ingin menghapus barang ini?');">
+                                    <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+                                    <button type="submit" class="nb-btn nb-btn-sm nb-btn-danger">
+                                        {{ icon('trash') }} <span>Hapus</span>
+                                    </button>
+                                </form>
+                            </div>
+                        </td>
+                        {% endif %}
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="{{ 8 if is_admin else 6 }}" class="nb-empty-cell">
+                            <div class="nb-empty-box">
+                                {{ empty_doodle(96) }}
+                                <h5 class="mt-2 mb-1">Belum ada data barang.</h5>
+                                <p class="text-muted mb-0">
+                                    {{ 'Silakan tambahkan data barang baru melalui formulir di atas.' if is_admin else 'Hubungi Administrator untuk menambahkan data barang.' }}
+                                </p>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+{% if is_admin %}
+{% for item in barang %}
+<div class="modal fade" id="editBarang{{ item.id }}" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content nb-modal-content">
+            <form action="{{ url_for('ubah_barang', id_barang=item.id) }}" method="post">
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+                <div class="modal-header nb-modal-header">
+                    <h5 class="modal-title d-inline-flex align-items-center gap-2">
+                        {{ icon('edit') }} <span>Ubah Barang #{{ item.id }}</span>
+                    </h5>
+                    <button type="button" class="nb-btn nb-btn-sm nb-bg-white" data-bs-dismiss="modal" aria-label="Tutup">
+                        {{ icon('close') }}
+                    </button>
+                </div>
+                <div class="modal-body p-4">
+                    <div class="mb-3">
+                        <label class="form-label">Kode Barang</label>
+                        <input type="text" name="kode_barang" class="form-control nb-mono" maxlength="15" value="{{ item.kode_barang }}" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Nama Barang</label>
+                        <input type="text" name="nama" class="form-control" maxlength="100" value="{{ item.nama }}" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Merk</label>
+                        <input type="text" name="merk" class="form-control" maxlength="100" value="{{ item.merk }}">
+                    </div>
+                    <div class="row g-2">
+                        <div class="col-4">
+                            <label class="form-label">Harga Beli</label>
+                            <input type="number" name="harga_beli" class="form-control nb-mono" min="0" value="{{ item.harga_beli }}" required>
+                        </div>
+                        <div class="col-4">
+                            <label class="form-label">Harga Jual</label>
+                            <input type="number" name="harga_jual" class="form-control nb-mono" min="0" value="{{ item.harga_jual }}" required>
+                        </div>
+                        <div class="col-4">
+                            <label class="form-label">Stok</label>
+                            <input type="number" name="stok" class="form-control nb-mono" min="0" value="{{ item.stok }}" required>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer nb-modal-footer">
+                    <button type="button" class="nb-btn nb-btn-sm nb-bg-white" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="nb-btn nb-btn-sm nb-btn-pink">
+                        {{ icon('check') }} <span>Simpan Perubahan</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endfor %}
+{% endif %}
+{% endblock %}

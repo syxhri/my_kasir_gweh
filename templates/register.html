@@ -1,0 +1,128 @@
+{% extends 'base.html' %}
+{% from '_icons.html' import icon, mascot_sylus %}
+
+{% block title %}Daftar Akun - Kasir Toko OOP{% endblock %}
+
+{% block shell_start %}<div class="nb-login-shell"><div class="w-100" style="max-width: 940px;">{% endblock %}
+{% block shell_end %}</div></div>{% endblock %}
+
+{% block content %}
+<div class="nb-login-card row g-0">
+    <div class="col-lg-5 nb-login-art">
+        <div class="nb-bag-strap" aria-hidden="true">
+            <div class="nb-strap-button"></div>
+        </div>
+
+        <div class="align-self-start mb-2">
+            <span class="nb-sticker nb-bg-white">
+                {{ icon('users') }} PENDAFTARAN AKUN
+            </span>
+        </div>
+
+        <div class="my-1">
+            {{ mascot_sylus(185, with_pom=True, id_attr='registerSylus') }}
+        </div>
+
+        <div id="sylusRegStatusPill" class="nb-sylus-status-pill mb-3">
+            {{ icon('user_badge') }}
+            <span id="sylusRegStatusText">Buat akun petugas kasir baru</span>
+        </div>
+
+        <h3 class="mb-1">Bergabung ke Sistem</h3>
+        <p class="mb-0 small text-muted fw-medium px-2">
+            Akun baru akan terdaftar sebagai Petugas Kasir untuk transaksi penjualan dan layanan pelanggan.
+        </p>
+    </div>
+
+    <div class="col-lg-7 p-4 p-md-5 bg-white d-flex flex-column justify-content-center">
+        <div class="mb-3">
+            <span class="nb-badge nb-bg-pink mb-2">
+                {{ icon('plus') }} AKUN PETUGAS KASIR
+            </span>
+            <h2 class="mb-1">Daftar Akun Baru</h2>
+            <p class="text-muted small mb-0">Lengkapi data di bawah ini untuk membuat akun baru.</p>
+        </div>
+
+        <form action="{{ url_for('register') }}" method="post" class="d-flex flex-column gap-3 mt-1">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+
+            <div>
+                <label class="form-label" for="regNamaInput">Nama Lengkap</label>
+                <input type="text" id="regNamaInput" name="nama_lengkap" class="form-control"
+                       maxlength="100" value="{{ last_nama or '' }}"
+                       placeholder="Contoh: Siti Rahmawati" required autofocus>
+            </div>
+
+            <div>
+                <label class="form-label" for="regUserInput">Username</label>
+                <input type="text" id="regUserInput" name="username" class="form-control nb-mono"
+                       minlength="3" maxlength="50" value="{{ last_username or '' }}"
+                       placeholder="Minimal 3 karakter (huruf/angka)" autocomplete="username" required>
+            </div>
+
+            <div class="row g-2">
+                <div class="col-sm-6">
+                    <label class="form-label" for="regPwdInput">Kata Sandi</label>
+                    <input type="password" id="regPwdInput" name="password" class="form-control reg-pwd-field"
+                           minlength="6" placeholder="Minimal 6 karakter" autocomplete="new-password" required>
+                </div>
+                <div class="col-sm-6">
+                    <label class="form-label" for="regConfirmInput">Konfirmasi Sandi</label>
+                    <input type="password" id="regConfirmInput" name="konfirmasi_password" class="form-control reg-pwd-field"
+                           minlength="6" placeholder="Ulangi kata sandi" autocomplete="new-password" required>
+                </div>
+            </div>
+
+            <button type="submit" class="nb-btn nb-btn-danger w-100 py-2 mt-1">
+                {{ icon('check') }} <span>Daftar Akun</span>
+            </button>
+        </form>
+
+        <div class="mt-3 text-center small">
+            <span class="text-muted">Sudah memiliki akun?</span>
+            <a href="{{ url_for('login') }}" class="fw-bold text-decoration-none ms-1" style="color: var(--nb-red);">
+                Masuk di sini
+            </a>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    const regPwdFields = document.querySelectorAll('.reg-pwd-field');
+    const regSylus = document.getElementById('registerSylus');
+    const regStatusPill = document.getElementById('sylusRegStatusPill');
+    const regStatusText = document.getElementById('sylusRegStatusText');
+    let regTimer = null;
+
+    function updateRegSylus() {
+        if (!regSylus) return;
+        const aktif = Array.from(regPwdFields).some(function (el) {
+            return document.activeElement === el || el.value.length > 0;
+        });
+        regSylus.classList.toggle('is-covering', aktif);
+        if (regStatusText && regStatusPill) {
+            regStatusText.textContent = aktif
+                ? 'Menutup mata saat sandi diisi'
+                : 'Buat akun petugas kasir baru';
+            regStatusPill.style.background = aktif ? '#BCE6FF' : '#FFFFFF';
+        }
+    }
+
+    regPwdFields.forEach(function (el) {
+        el.addEventListener('focus', updateRegSylus);
+        el.addEventListener('input', function () {
+            updateRegSylus();
+            regSylus?.classList.add('is-typing-pwd');
+            clearTimeout(regTimer);
+            regTimer = setTimeout(function () {
+                regSylus?.classList.remove('is-typing-pwd');
+            }, 220);
+        });
+        el.addEventListener('blur', function () {
+            setTimeout(updateRegSylus, 90);
+        });
+    });
+</script>
+{% endblock %}

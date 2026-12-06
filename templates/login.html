@@ -1,0 +1,187 @@
+{% extends 'base.html' %}
+{% from '_icons.html' import icon, mascot_sylus %}
+
+{% block title %}Masuk Sistem - Kasir Toko OOP{% endblock %}
+
+{% block shell_start %}<div class="nb-login-shell"><div class="w-100" style="max-width: 940px;">{% endblock %}
+{% block shell_end %}</div></div>{% endblock %}
+
+{% block content %}
+<div class="nb-login-card row g-0">
+    <div class="col-lg-6 nb-login-art">
+        <div class="nb-bag-strap" aria-hidden="true">
+            <div class="nb-strap-button"></div>
+        </div>
+
+        <div class="align-self-start mb-2">
+            <span class="nb-sticker nb-bg-white">
+                {{ icon('sparkles') }} KASIR TOKO OOP
+            </span>
+        </div>
+
+        <div class="my-1">
+            {{ mascot_sylus(190, with_pom=True, id_attr='loginSylus') }}
+        </div>
+
+        <div id="sylusStatusPill" class="nb-sylus-status-pill mb-3">
+            {{ icon('cash') }}
+            <span id="sylusStatusText">Siap melayani pencatatan transaksi</span>
+        </div>
+
+        <h3 class="mb-1">Sistem Kasir &amp; Inventaris</h3>
+        <p class="mb-3 small text-muted fw-medium px-2">
+            Kelola data barang, cetak kwitansi resmi PDF, dan pantau laporan penjualan harian hingga tahunan.
+        </p>
+
+        <div class="d-flex flex-wrap justify-content-center gap-2">
+            <span class="nb-feature-chip">{{ icon('box') }} Stok Real-time</span>
+            <span class="nb-feature-chip">{{ icon('receipt') }} Kwitansi PDF</span>
+            <span class="nb-feature-chip">{{ icon('chart') }} Laporan Berkala</span>
+        </div>
+    </div>
+
+    <div class="col-lg-6 p-4 p-md-5 bg-white d-flex flex-column justify-content-center">
+        <div class="mb-3">
+            <span class="nb-badge nb-bg-cyan mb-2">
+                {{ icon('lock') }} AUTENTIKASI PENGGUNA
+            </span>
+            <h2 class="mb-1">Masuk ke Sistem</h2>
+            <p class="text-muted small mb-0">Silakan masukkan username dan kata sandi akun Anda.</p>
+        </div>
+
+        <form action="{{ url_for('login') }}" method="post" class="d-flex flex-column gap-3 mt-2">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="next" value="{{ next_url or '' }}">
+
+            <div>
+                <label class="form-label" for="usernameInput">Username</label>
+                <div class="input-group">
+                    <span class="input-group-text nb-bg-cream border-dark" style="border-width: 2.5px !important; border-radius: 10px 0 0 10px;">
+                        {{ icon('user_badge') }}
+                    </span>
+                    <input type="text" id="usernameInput" name="username" class="form-control"
+                           style="border-radius: 0 10px 10px 0 !important;"
+                           value="{{ last_username or '' }}"
+                           placeholder="Masukkan username" autocomplete="username" required autofocus>
+                </div>
+            </div>
+
+            <div>
+                <label class="form-label" for="passwordInput">Kata Sandi</label>
+                <div class="input-group">
+                    <span class="input-group-text nb-bg-cream border-dark" style="border-width: 2.5px !important; border-radius: 10px 0 0 10px;">
+                        {{ icon('lock') }}
+                    </span>
+                    <input type="password" id="passwordInput" name="password" class="form-control"
+                           style="border-radius: 0 !important;"
+                           placeholder="Masukkan kata sandi" autocomplete="current-password" required>
+                    <button type="button" id="togglePasswordBtn" class="nb-btn nb-btn-sm nb-bg-white"
+                            style="border-radius: 0 10px 10px 0; box-shadow: none;"
+                            aria-label="Tampilkan atau sembunyikan kata sandi">
+                        <span id="eyeOpenIcon">{{ icon('eye') }}</span>
+                        <span id="eyeOffIcon" class="d-none">{{ icon('eye_off') }}</span>
+                    </button>
+                </div>
+            </div>
+
+            <button type="submit" class="nb-btn nb-btn-danger w-100 py-2 mt-1 fs-6">
+                {{ icon('login') }} <span>Masuk ke Kasir</span>
+            </button>
+        </form>
+
+        <div class="mt-3 text-center small">
+            <span class="text-muted">Belum memiliki akun petugas?</span>
+            <a href="{{ url_for('register') }}" class="fw-bold text-decoration-none ms-1" style="color: var(--nb-red);">
+                Daftar di sini
+            </a>
+        </div>
+
+        <div class="mt-3 p-3 nb-card nb-bg-purple" style="box-shadow: 4px 4px 0 #18141E;">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <span class="fw-bold small d-inline-flex align-items-center gap-1">
+                    {{ icon('user_badge') }} Akun Bawaan Sistem
+                </span>
+                <span class="small text-muted">Klik untuk mengisi</span>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                <button type="button" class="nb-btn nb-btn-sm nb-bg-white demo-fill" data-user="admin" data-pass="admin123">
+                    <span>Administrator (admin)</span>
+                </button>
+                <button type="button" class="nb-btn nb-btn-sm nb-btn-cyan demo-fill" data-user="kasir" data-pass="kasir123">
+                    <span>Petugas Kasir (kasir)</span>
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    const pwdInput = document.getElementById('passwordInput');
+    const toggleBtn = document.getElementById('togglePasswordBtn');
+    const eyeOpen = document.getElementById('eyeOpenIcon');
+    const eyeOff = document.getElementById('eyeOffIcon');
+    const sylusMascot = document.getElementById('loginSylus');
+    const statusPill = document.getElementById('sylusStatusPill');
+    const statusText = document.getElementById('sylusStatusText');
+    let typingTimer = null;
+
+    function updateSylusState() {
+        if (!sylusMascot || !pwdInput) return;
+        const aktifDiPassword = document.activeElement === pwdInput || document.activeElement === toggleBtn;
+        const terbuka = pwdInput.type === 'text';
+
+        if (aktifDiPassword || pwdInput.value.length > 0) {
+            sylusMascot.classList.toggle('is-covering', !terbuka);
+            sylusMascot.classList.toggle('is-peeking', terbuka);
+            if (statusText && statusPill) {
+                statusText.textContent = terbuka
+                    ? 'Kata sandi ditampilkan'
+                    : 'Menutup mata saat sandi diketik';
+                statusPill.style.background = terbuka ? '#FFB3C1' : '#BCE6FF';
+            }
+        } else {
+            sylusMascot.classList.remove('is-covering', 'is-peeking', 'is-typing-pwd');
+            if (statusText && statusPill) {
+                statusText.textContent = 'Siap melayani pencatatan transaksi';
+                statusPill.style.background = '#FFFFFF';
+            }
+        }
+    }
+
+    pwdInput?.addEventListener('focus', updateSylusState);
+    pwdInput?.addEventListener('input', function () {
+        updateSylusState();
+        if (sylusMascot && pwdInput.type === 'password') {
+            sylusMascot.classList.add('is-typing-pwd');
+            clearTimeout(typingTimer);
+            typingTimer = setTimeout(function () {
+                sylusMascot.classList.remove('is-typing-pwd');
+            }, 220);
+        }
+    });
+
+    pwdInput?.addEventListener('blur', function () {
+        setTimeout(updateSylusState, 90);
+    });
+
+    toggleBtn?.addEventListener('click', function () {
+        const isPass = pwdInput.type === 'password';
+        pwdInput.type = isPass ? 'text' : 'password';
+        eyeOpen.classList.toggle('d-none', isPass);
+        eyeOff.classList.toggle('d-none', !isPass);
+        pwdInput.focus();
+        updateSylusState();
+    });
+
+    document.querySelectorAll('.demo-fill').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            document.getElementById('usernameInput').value = btn.dataset.user;
+            pwdInput.value = btn.dataset.pass;
+            pwdInput.focus();
+            updateSylusState();
+        });
+    });
+</script>
+{% endblock %}

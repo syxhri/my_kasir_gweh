@@ -1,0 +1,138 @@
+{% extends 'base.html' %}
+{% from '_icons.html' import icon, empty_doodle %}
+
+{% block title %}Master {{ label|title }} - Kasir Toko OOP{% endblock %}
+
+{% block content %}
+{% set ikon_kontak = 'users' if label == 'pelanggan' else 'truck' %}
+{% set warna_header = 'nb-bg-cyan' if label == 'pelanggan' else 'nb-bg-purple' %}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4 nb-pop-in">
+    <h2 class="mb-0">Master {{ label|title }}</h2>
+    <span class="nb-badge nb-bg-pink">
+        {{ data|length }} {{ label }} terdaftar
+    </span>
+</div>
+
+<div class="nb-card mb-4 nb-pop-in">
+    <div class="nb-card-header {{ warna_header }}">
+        <h5>{{ icon('plus', 'nb-icon-lg') }} <span>Tambah {{ label|title }}</span></h5>
+    </div>
+    <div class="card-body p-4">
+        <form action="{{ url_for('master' + label) }}" method="post" class="row g-3">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+            <div class="col-md-4">
+                <label class="form-label">Nama {{ label|title }}</label>
+                <input type="text" name="nama" class="form-control" maxlength="100" required placeholder="Nama lengkap atau perusahaan">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">Telepon</label>
+                <input type="text" name="telepon" class="form-control nb-mono" maxlength="25" placeholder="0812xxxxxxxx">
+            </div>
+            <div class="col-md-5">
+                <label class="form-label">Alamat</label>
+                <input type="text" name="alamat" class="form-control" maxlength="255" placeholder="Alamat lengkap">
+            </div>
+            <div class="col-12">
+                <button type="submit" class="nb-btn nb-btn-pink">
+                    {{ icon('plus') }} <span>Simpan {{ label|title }}</span>
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="nb-card nb-pop-in">
+    <div class="nb-card-header nb-bg-purple">
+        <h5>{{ icon(ikon_kontak, 'nb-icon-lg') }} <span>Daftar {{ label|title }}</span></h5>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table nb-table align-middle">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Nama</th>
+                        <th>Telepon</th>
+                        <th>Alamat</th>
+                        <th class="text-center">Aksi</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in data %}
+                    <tr>
+                        <td data-label="ID" class="nb-mono fw-bold">#{{ item.id }}</td>
+                        <td data-label="Nama" class="fw-bold">{{ item.nama }}</td>
+                        <td data-label="Telepon" class="nb-mono">{{ item.telepon or '-' }}</td>
+                        <td data-label="Alamat">{{ item.alamat or '-' }}</td>
+                        <td data-label="Aksi" class="text-center">
+                            <div class="d-inline-flex gap-1">
+                                <button type="button" class="nb-btn nb-btn-sm nb-btn-cyan" data-bs-toggle="modal" data-bs-target="#editKontak{{ item.id }}">
+                                    {{ icon('edit') }} <span>Ubah</span>
+                                </button>
+                                <form action="{{ url_for('hapus_kontak', jenis=label, id_kontak=item.id) }}" method="post" class="d-inline" onsubmit="return confirm('Apakah Anda yakin ingin menghapus data {{ label }} ini?');">
+                                    <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+                                    <button type="submit" class="nb-btn nb-btn-sm nb-btn-danger">
+                                        {{ icon('trash') }} <span>Hapus</span>
+                                    </button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="5" class="nb-empty-cell">
+                            <div class="nb-empty-box">
+                                {{ empty_doodle(96) }}
+                                <h5 class="mt-2 mb-1">Belum ada data {{ label }}.</h5>
+                                <p class="text-muted mb-0">Silakan isi formulir di atas untuk menambahkan data {{ label }} baru.</p>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+{% for item in data %}
+<div class="modal fade" id="editKontak{{ item.id }}" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content nb-modal-content">
+            <form action="{{ url_for('ubah_kontak', jenis=label, id_kontak=item.id) }}" method="post">
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+                <div class="modal-header nb-modal-header">
+                    <h5 class="modal-title d-inline-flex align-items-center gap-2">
+                        {{ icon('edit') }} <span>Ubah {{ label|title }} #{{ item.id }}</span>
+                    </h5>
+                    <button type="button" class="nb-btn nb-btn-sm nb-bg-white" data-bs-dismiss="modal" aria-label="Tutup">
+                        {{ icon('close') }}
+                    </button>
+                </div>
+                <div class="modal-body p-4">
+                    <div class="mb-3">
+                        <label class="form-label">Nama</label>
+                        <input type="text" name="nama" class="form-control" maxlength="100" value="{{ item.nama }}" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Telepon</label>
+                        <input type="text" name="telepon" class="form-control nb-mono" maxlength="25" value="{{ item.telepon }}">
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label">Alamat</label>
+                        <input type="text" name="alamat" class="form-control" maxlength="255" value="{{ item.alamat }}">
+                    </div>
+                </div>
+                <div class="modal-footer nb-modal-footer">
+                    <button type="button" class="nb-btn nb-btn-sm nb-bg-white" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="nb-btn nb-btn-sm nb-btn-pink">
+                        {{ icon('check') }} <span>Simpan Perubahan</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endfor %}
+{% endblock %}

@@ -1,0 +1,207 @@
+{% extends 'base.html' %}
+{% from '_icons.html' import icon, empty_doodle %}
+
+{% block title %}Transaksi {{ jenis|title }} - Kasir Toko OOP{% endblock %}
+
+{% block content %}
+{% set is_jual = (jenis == 'penjualan') %}
+{% set label_orang = 'Pelanggan' if is_jual else 'Supplier' %}
+{% set warna_tema = 'nb-bg-pink' if is_jual else 'nb-bg-cyan' %}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4 nb-pop-in">
+    <h2 class="mb-0">Transaksi {{ jenis|title }}</h2>
+    {% if is_jual and is_admin %}
+    <a href="{{ url_for('laporan_penjualan_page') }}" class="nb-btn nb-btn-sm nb-btn-danger">
+        {{ icon('chart') }} <span>Laporan Penjualan</span>
+    </a>
+    {% endif %}
+</div>
+
+{% if last_kwitansi %}
+<div class="nb-receipt-ready mb-4">
+    <div class="d-flex align-items-center gap-3">
+        <div class="nb-kpi-icon-box nb-wiggle-hover">
+            {{ icon('receipt', 'nb-icon-lg') }}
+        </div>
+        <div>
+            <div class="fw-bold fs-5 nb-display">
+                Transaksi #{{ last_kwitansi.id }} Berhasil Disimpan
+            </div>
+            <div class="small fw-semibold">
+                Total: <span class="nb-mono">Rp {{ "{:,}".format(last_kwitansi.total) }}</span> |
+                Kembalian: <span class="nb-mono">Rp {{ "{:,}".format(last_kwitansi.kembalian) }}</span>
+            </div>
+        </div>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <a href="{{ url_for('kwitansi_pdf', jenis=jenis, id_transaksi=last_kwitansi.id) }}" target="_blank" class="nb-btn nb-btn-dark">
+            {{ icon('print') }} <span>Buka Kwitansi PDF</span>
+        </a>
+        <a href="{{ url_for('kwitansi_pdf', jenis=jenis, id_transaksi=last_kwitansi.id, download=1) }}" class="nb-btn nb-btn-cyan">
+            {{ icon('pdf') }} <span>Unduh PDF</span>
+        </a>
+    </div>
+</div>
+{% endif %}
+
+<div class="nb-card mb-4 nb-pop-in">
+    <div class="nb-card-header {{ warna_tema }}">
+        <h5>{{ icon('plus', 'nb-icon-lg') }} <span>Formulir {{ jenis|title }}</span></h5>
+        <span class="nb-badge nb-bg-white">{{ 'Mengurangi Stok' if is_jual else 'Menambah Stok' }}</span>
+    </div>
+    <div class="card-body p-4">
+        <form action="{{ url_for('transaksi_page', jenis=jenis) }}" method="post" class="row g-3">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+            <div class="col-md-4">
+                <label class="form-label">{{ label_orang }}</label>
+                <select name="orang_id" class="form-select" required>
+                    <option value="">-- Pilih {{ label_orang }} --</option>
+                    {% for o in orang %}
+                        <option value="{{ o.id }}">{{ o.nama }}{% if o.telepon %} ({{ o.telepon }}){% endif %}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label">Barang</label>
+                <select name="barang_id" id="barangSelect" class="form-select" required>
+                    <option value="">-- Pilih Barang --</option>
+                    {% for b in barang %}
+                        {% set harga = b.harga_jual if is_jual else b.harga_beli %}
+                        <option value="{{ b.id }}" data-harga="{{ harga }}">
+                            {{ b.kode_barang }} - {{ b.nama }} (Rp {{ "{:,}".format(harga) }} | Stok: {{ b.stok }})
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label">Jumlah</label>
+                <input type="number" name="jumlah" id="jumlahInput" class="form-control nb-mono" min="1" value="1" required>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label">Bayar (Rp)</label>
+                <input type="number" name="bayar" id="bayarInput" class="form-control nb-mono" min="0" required placeholder="0">
+            </div>
+
+            <div class="col-12 d-flex flex-wrap justify-content-between align-items-center gap-3 pt-2">
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    <div class="nb-card nb-bg-purple px-3 py-2 d-inline-flex align-items-center gap-3" style="box-shadow: 3px 3px 0 #18141E;">
+                        <span>Total: <strong id="estimasiTotal" class="nb-mono fs-5">Rp 0</strong></span>
+                        <span class="vr opacity-100"></span>
+                        <span>Kembalian: <strong id="estimasiKembalian" class="nb-mono fs-5">Rp 0</strong></span>
+                    </div>
+                    <button type="button" id="uangPasBtn" class="nb-btn nb-btn-sm nb-btn-yellow">
+                        {{ icon('cash') }} <span>Uang Pas</span>
+                    </button>
+                </div>
+                <button type="submit" class="nb-btn nb-btn-danger px-4">
+                    {{ icon('check') }} <span>Proses {{ jenis|title }}</span>
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="nb-card nb-pop-in">
+    <div class="nb-card-header nb-bg-purple">
+        <h5>{{ icon('receipt', 'nb-icon-lg') }} <span>Riwayat {{ jenis|title }}</span></h5>
+        <span class="nb-badge nb-bg-white">{{ riwayat|length }} transaksi</span>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table nb-table align-middle">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Tanggal</th>
+                        <th>{{ label_orang }}</th>
+                        <th>Barang</th>
+                        <th class="text-end">Qty</th>
+                        <th class="text-end">Harga Satuan</th>
+                        <th class="text-end">Total</th>
+                        <th class="text-end">Bayar</th>
+                        <th class="text-end">Kembalian</th>
+                        <th class="text-center">Kwitansi PDF</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for r in riwayat %}
+                    <tr>
+                        <td data-label="ID"><span class="nb-code-pill">#{{ r.id }}</span></td>
+                        <td data-label="Tanggal" class="nb-mono small">{{ r.tanggal }}</td>
+                        <td data-label="{{ label_orang }}" class="fw-semibold">{{ r.nama_orang }}</td>
+                        <td data-label="Barang"><span class="nb-code-pill me-1">{{ r.kode_barang }}</span> {{ r.nama_barang }}</td>
+                        <td data-label="Qty" class="text-end nb-mono fw-bold">{{ r.jumlah }}</td>
+                        <td data-label="Harga Satuan" class="text-end nb-mono">Rp {{ "{:,}".format(r.harga_satuan) }}</td>
+                        <td data-label="Total" class="text-end nb-mono fw-bold">Rp {{ "{:,}".format(r.total) }}</td>
+                        <td data-label="Bayar" class="text-end nb-mono">Rp {{ "{:,}".format(r.bayar) }}</td>
+                        <td data-label="Kembalian" class="text-end nb-mono">Rp {{ "{:,}".format(r.kembalian) }}</td>
+                        <td data-label="Kwitansi" class="text-center">
+                            <div class="d-inline-flex gap-1">
+                                <a href="{{ url_for('kwitansi_pdf', jenis=jenis, id_transaksi=r.id) }}"
+                                   target="_blank" class="nb-btn nb-btn-sm nb-btn-yellow" title="Lihat Kwitansi PDF">
+                                    {{ icon('receipt') }} <span>Kwitansi</span>
+                                </a>
+                                <a href="{{ url_for('kwitansi_pdf', jenis=jenis, id_transaksi=r.id, download=1) }}"
+                                   class="nb-btn nb-btn-sm nb-btn-cyan" title="Unduh Kwitansi PDF">
+                                    {{ icon('pdf') }}
+                                </a>
+                            </div>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="10" class="nb-empty-cell">
+                            <div class="nb-empty-box">
+                                {{ empty_doodle(96) }}
+                                <h5 class="mt-2 mb-1">Belum ada riwayat transaksi {{ jenis }}.</h5>
+                                <p class="text-muted mb-0">Silakan catat transaksi {{ jenis }} pertama Anda melalui formulir di atas.</p>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    const barangSelect = document.getElementById('barangSelect');
+    const jumlahInput = document.getElementById('jumlahInput');
+    const bayarInput = document.getElementById('bayarInput');
+    const estimasiTotal = document.getElementById('estimasiTotal');
+    const estimasiKembalian = document.getElementById('estimasiKembalian');
+    const uangPasBtn = document.getElementById('uangPasBtn');
+
+    function formatRp(angka) {
+        return 'Rp ' + Number(angka).toLocaleString('en-US');
+    }
+
+    function hitungTotal() {
+        const opt = barangSelect.options[barangSelect.selectedIndex];
+        const harga = Number(opt?.dataset?.harga || 0);
+        const jumlah = Number(jumlahInput.value || 0);
+        return harga * jumlah;
+    }
+
+    function hitungEstimasi() {
+        const total = hitungTotal();
+        const bayar = Number(bayarInput.value || 0);
+        const kembalian = Math.max(0, bayar - total);
+        estimasiTotal.textContent = formatRp(total);
+        estimasiKembalian.textContent = formatRp(kembalian);
+    }
+
+    uangPasBtn?.addEventListener('click', function () {
+        bayarInput.value = hitungTotal();
+        hitungEstimasi();
+    });
+
+    barangSelect.addEventListener('change', hitungEstimasi);
+    jumlahInput.addEventListener('input', hitungEstimasi);
+    bayarInput.addEventListener('input', hitungEstimasi);
+    hitungEstimasi();
+</script>
+{% endblock %}
