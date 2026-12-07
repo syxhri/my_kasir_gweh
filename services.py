@@ -76,13 +76,16 @@ class TransaksiService:
                     'UPDATE masterbarang SET stok=%s WHERE id=%s',
                     (stok_baru, barang_id),
                 )
-                cur.execute(
-                    f"""INSERT INTO {cfg['tabel_transaksi']}
-                        ({cfg['kolom_orang']}, barang_id, jumlah, harga_satuan, total, bayar, kembalian)
-                        VALUES (%s, %s, %s, %s, %s, %s, %s)""",
-                    (orang_id, barang_id, jumlah, harga_satuan, total, bayar, kembalian),
-                )
-                id_baru = cur.lastrowid
+                insert_sql = f"""INSERT INTO {cfg['tabel_transaksi']}
+                    ({cfg['kolom_orang']}, barang_id, jumlah, harga_satuan, total, bayar, kembalian)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s)"""
+                params = (orang_id, barang_id, jumlah, harga_satuan, total, bayar, kembalian)
+                if self.db.is_postgres:
+                    cur.execute(f'{insert_sql} RETURNING id', params)
+                    id_baru = int(cur.fetchone()['id'])
+                else:
+                    cur.execute(insert_sql, params)
+                    id_baru = cur.lastrowid
 
             conn.commit()
             return {'id': id_baru, 'total': total, 'kembalian': kembalian}

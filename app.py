@@ -9,9 +9,8 @@ from flask import (
     request, send_file, session, url_for,
 )
 from dotenv import load_dotenv
-from pymysql.err import IntegrityError
 from werkzeug.security import check_password_hash, generate_password_hash
-from database import Database
+from database import Database, DB_INTEGRITY_ERRORS
 from models import Barang, Pelanggan, Supplier, User
 from pdf_service import buat_kwitansi_pdf, buat_laporan_penjualan_pdf
 from repositories import (
@@ -145,7 +144,7 @@ def register():
             _validasi_dan_simpan_user(nama_lengkap, username, password, konfirmasi, role='kasir')
             flash('Pendaftaran berhasil. Silakan masuk menggunakan akun baru Anda.', 'success')
             return redirect(url_for('login'))
-        except (ValueError, IntegrityError) as error:
+        except (ValueError, *DB_INTEGRITY_ERRORS) as error:
             flash(f'Pendaftaran gagal: {error}', 'danger')
             return render_template('register.html', last_nama=nama_lengkap, last_username=username)
 
@@ -165,7 +164,7 @@ def pengguna_page():
         try:
             _validasi_dan_simpan_user(nama_lengkap, username, password, konfirmasi, role=role)
             flash(f'Akun {username} ({role}) berhasil ditambahkan.', 'success')
-        except (ValueError, IntegrityError) as error:
+        except (ValueError, *DB_INTEGRITY_ERRORS) as error:
             flash(f'Gagal menambah akun: {error}', 'danger')
         return redirect(url_for('pengguna_page'))
     return render_template('pengguna.html', pengguna=user_repo.semua())
@@ -210,7 +209,7 @@ def masterbarang():
         try:
             barang_repo.simpan(buat_barang(request.form))
             flash('Data barang berhasil ditambahkan.', 'success')
-        except (ValueError, IntegrityError, KeyError) as error:
+        except (ValueError, KeyError, *DB_INTEGRITY_ERRORS) as error:
             flash(f'Gagal menambah barang: {error}', 'danger')
         return redirect(url_for('masterbarang'))
     return render_template('barang.html', barang=barang_repo.semua())
@@ -223,7 +222,7 @@ def ubah_barang(id_barang):
     try:
         barang_repo.ubah(id_barang, buat_barang(request.form))
         flash('Data barang berhasil diperbarui.', 'success')
-    except (ValueError, IntegrityError, KeyError) as error:
+    except (ValueError, KeyError, *DB_INTEGRITY_ERRORS) as error:
         flash(f'Gagal mengubah barang: {error}', 'danger')
     return redirect(url_for('masterbarang'))
 
@@ -235,7 +234,7 @@ def hapus_barang(id_barang):
     try:
         barang_repo.hapus(id_barang)
         flash('Data barang berhasil dihapus.', 'success')
-    except (ValueError, IntegrityError) as error:
+    except (ValueError, *DB_INTEGRITY_ERRORS) as error:
         flash(f'Gagal menghapus barang: {error}', 'danger')
     return redirect(url_for('masterbarang'))
 
@@ -252,7 +251,7 @@ def halaman_kontak(jenis):
         try:
             repo.simpan(buat_kontak(request.form, model))
             flash(f'Data {jenis} berhasil ditambahkan.', 'success')
-        except (ValueError, IntegrityError, KeyError) as error:
+        except (ValueError, KeyError, *DB_INTEGRITY_ERRORS) as error:
             flash(f'Gagal menambah {jenis}: {error}', 'danger')
         return redirect(url_for(f'master{jenis}'))
     return render_template('kontak.html', data=repo.semua(), label=jenis)
@@ -280,7 +279,7 @@ def ubah_kontak(jenis, id_kontak):
     try:
         repo.ubah(id_kontak, buat_kontak(request.form, model))
         flash(f'Data {jenis} berhasil diperbarui.', 'success')
-    except (ValueError, IntegrityError) as error:
+    except (ValueError, *DB_INTEGRITY_ERRORS) as error:
         flash(f'Gagal mengubah {jenis}: {error}', 'danger')
     return redirect(url_for(f'master{jenis}'))
 
@@ -295,7 +294,7 @@ def hapus_kontak(jenis, id_kontak):
     try:
         repo.hapus(id_kontak)
         flash(f'Data {jenis} berhasil dihapus.', 'success')
-    except IntegrityError:
+    except DB_INTEGRITY_ERRORS:
         flash(f'{jenis.title()} masih dipakai dalam transaksi dan tidak dapat dihapus.', 'danger')
     except ValueError as error:
         flash(str(error), 'danger')
@@ -323,7 +322,7 @@ def transaksi_page(jenis):
                 f"Transaksi berhasil disimpan. Total Rp {hasil['total']:,}, Kembalian Rp {hasil['kembalian']:,}. Kwitansi PDF tersedia untuk dicetak.",
                 'success',
             )
-        except (ValueError, IntegrityError, KeyError) as error:
+        except (ValueError, KeyError, *DB_INTEGRITY_ERRORS) as error:
             flash(f'Gagal transaksi: {error}', 'danger')
         return redirect(url_for('transaksi_page', jenis=jenis))
 

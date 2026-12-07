@@ -6,8 +6,11 @@ from unittest.mock import patch
 from werkzeug.security import generate_password_hash
 
 import app as app_module
-from models import User
+from database import Database, _normalize_postgres_url
+from models import Barang, User
 from pdf_service import buat_kwitansi_pdf, buat_laporan_penjualan_pdf
+from repositories import BarangRepository, LaporanRepository
+from services import TransaksiService
 
 
 class TestUserModel(unittest.TestCase):
@@ -333,6 +336,109 @@ class TestFlaskAuthAndRoutes(unittest.TestCase):
 
         res_pdf_block = self.client.get('/laporan/penjualan/pdf')
         self.assertEqual(res_pdf_block.status_code, 403)
+
+
+class _FakePgCursor:
+    def __init__(self, responses):
+        self.responses = list(responses)
+        self.executed = []
+        self._last = None
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *args):
+        return False
+
+    def execute(self, sql, params=None):
+        self.executed.append((sql, params))
+        self._last = self.responses.pop(0) if self.responses else None
+
+    def fetchone(self):
+        return self._last
+
+    def fetchall(self):
+        return self._last if isinstance(self._last, list) else []
+
+
+class _FakePgConn:
+    def __init__(self, cursor):
+        self._cursor = cursor
+        self.committed = False
+
+    def cursor(self):
+        return self._cursor
+
+    def commit(self):
+        self.committed = True
+
+    def rollback(self):
+        pass
+
+    def close(self):
+        pass
+
+
+class TestPostgresNeonCompatibility(unittest.TestCase):
+    def test_database_url_detection_and_ssl_normalization(self):
+        pg_db = Database('postgres://user:pass@ep-demo.aws.neon.tech/neondb')
+        self.assertTrue(pg_db.is_postgres)
+        self.assertEqual(
+            _normalize_postgres_url(pg_db.database_url),
+            'postgresql://user:pass@ep-demo.aws.neon.tech/neondb?sslmode=require',
+        )
+        mysql_db = Database('')
+        self.assertFalse(mysql_db.is_postgres)
+
+    def test_vercel_api_entrypoint(self):
+        import api.index as vercel_api
+        self.assertIs(vercel_api.app, app_module.app)
+
+    def test_postgres_insert_returning_id_dan_laporan_queries(self):
+        cur = _FakePgCursor([{'id': 42}])
+        conn = _FakePgConn(cur)
+        db = Database('postgresql://user:pass@ep-demo.aws.neon.tech/neondb?sslmode=require')
+        with patch.object(db, 'connect', return_value=conn):
+            repo = BarangRepository(db)
+            new_id = repo.simpan(Barang('BRG99', 'Penggaris', 'Joyko', 1000, 2000, 5))
+        self.assertEqual(new_id, 42)
+        self.assertTrue(conn.committed)
+        self.assertIn('RETURNING id', cur.executed[0][0])
+
+        # TransaksiService Postgres RETURNING id
+        tx_cur = _FakePgCursor([
+            {'id': 1},  # orang exists
+            {'id': 2, 'stok': 10, 'harga_jual': 3000},  # barang FOR UPDATE
+            None,  # UPDATE stok
+            {'id': 99},  # INSERT RETURNING id
+        ])
+        tx_conn = _FakePgConn(tx_cur)
+        with patch.object(db, 'connect', return_value=tx_conn):
+            svc = TransaksiService(db)
+            hasil = svc.penjualan(1, 2, 2, 10000)
+        self.assertEqual(hasil, {'id': 99, 'total': 6000, 'kembalian': 4000})
+        self.assertIn('RETURNING id', tx_cur.executed[3][0])
+
+        # LaporanRepository Postgres dialect queries (harian, bulanan, tahunan)
+        for periode, kwargs, expected_sql in [
+            ('harian', {'tanggal': '2026-12-07'}, 'p.tanggal::date = %s'),
+            ('bulanan', {'bulan': '2026-12'}, 'TO_CHAR(p.tanggal'),
+            ('tahunan', {'tahun': '2026'}, 'EXTRACT(MONTH FROM p.tanggal)'),
+        ]:
+            lap_cur = _FakePgCursor([
+                [],  # items
+                {'total_transaksi': 0, 'total_unit': 0, 'total_omzet': 0, 'total_modal': 0},
+                [],  # produk_terlaris
+                [],  # rekap
+            ])
+            lap_conn = _FakePgConn(lap_cur)
+            lap_repo = LaporanRepository(db)
+            lap_repo._schema_ready = True
+            with patch.object(db, 'connect', return_value=lap_conn):
+                lap = lap_repo.laporan_penjualan(periode=periode, **kwargs)
+            self.assertEqual(lap['periode'], periode)
+            all_sql = '\n'.join(q[0] for q in lap_cur.executed)
+            self.assertIn(expected_sql, all_sql)
 
     def test_no_emojis_in_templates_or_static(self):
         emoji_re = re.compile(r'[\U0001F300-\U0001FAFF\u2600-\u27BF]')

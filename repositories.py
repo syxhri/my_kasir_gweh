@@ -9,6 +9,71 @@ NAMA_BULAN_ID = (
     'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
 )
 
+POSTGRES_SCHEMA_DDL = (
+    """CREATE TABLE IF NOT EXISTS masterbarang (
+        id SERIAL PRIMARY KEY,
+        kode_barang VARCHAR(15) NOT NULL UNIQUE,
+        nama VARCHAR(100) NOT NULL,
+        merk VARCHAR(100) NOT NULL DEFAULT '',
+        harga_beli BIGINT NOT NULL DEFAULT 0,
+        harga_jual BIGINT NOT NULL DEFAULT 0,
+        stok INTEGER NOT NULL DEFAULT 0,
+        created_at TIMESTAMP(0) DEFAULT CURRENT_TIMESTAMP
+    )""",
+    """CREATE TABLE IF NOT EXISTS masterpelanggan (
+        id SERIAL PRIMARY KEY,
+        nama VARCHAR(100) NOT NULL,
+        telepon VARCHAR(25) NOT NULL DEFAULT '',
+        alamat VARCHAR(255) NOT NULL DEFAULT '',
+        created_at TIMESTAMP(0) DEFAULT CURRENT_TIMESTAMP
+    )""",
+    """CREATE TABLE IF NOT EXISTS mastersupplier (
+        id SERIAL PRIMARY KEY,
+        nama VARCHAR(100) NOT NULL,
+        telepon VARCHAR(25) NOT NULL DEFAULT '',
+        alamat VARCHAR(255) NOT NULL DEFAULT '',
+        created_at TIMESTAMP(0) DEFAULT CURRENT_TIMESTAMP
+    )""",
+    """CREATE TABLE IF NOT EXISTS penjualan (
+        id SERIAL PRIMARY KEY,
+        pelanggan_id INTEGER NOT NULL REFERENCES masterpelanggan(id) ON UPDATE CASCADE ON DELETE RESTRICT,
+        barang_id INTEGER NOT NULL REFERENCES masterbarang(id) ON UPDATE CASCADE ON DELETE RESTRICT,
+        jumlah INTEGER NOT NULL,
+        harga_satuan BIGINT NOT NULL,
+        total BIGINT NOT NULL,
+        bayar BIGINT NOT NULL,
+        kembalian BIGINT NOT NULL,
+        tanggal TIMESTAMP(0) NOT NULL DEFAULT CURRENT_TIMESTAMP
+    )""",
+    """CREATE TABLE IF NOT EXISTS pembelian (
+        id SERIAL PRIMARY KEY,
+        supplier_id INTEGER NOT NULL REFERENCES mastersupplier(id) ON UPDATE CASCADE ON DELETE RESTRICT,
+        barang_id INTEGER NOT NULL REFERENCES masterbarang(id) ON UPDATE CASCADE ON DELETE RESTRICT,
+        jumlah INTEGER NOT NULL,
+        harga_satuan BIGINT NOT NULL,
+        total BIGINT NOT NULL,
+        bayar BIGINT NOT NULL,
+        kembalian BIGINT NOT NULL,
+        tanggal TIMESTAMP(0) NOT NULL DEFAULT CURRENT_TIMESTAMP
+    )""",
+    """CREATE TABLE IF NOT EXISTS users (
+        id SERIAL PRIMARY KEY,
+        username VARCHAR(50) NOT NULL UNIQUE,
+        password_hash VARCHAR(255) NOT NULL,
+        nama_lengkap VARCHAR(100) NOT NULL,
+        role VARCHAR(20) NOT NULL DEFAULT 'kasir',
+        created_at TIMESTAMP(0) DEFAULT CURRENT_TIMESTAMP
+    )""",
+)
+
+
+def _insert_get_id(cur, sql_insert: str, params: tuple, is_postgres: bool) -> int:
+    if is_postgres:
+        cur.execute(f'{sql_insert} RETURNING id', params)
+        return int(cur.fetchone()['id'])
+    cur.execute(sql_insert, params)
+    return cur.lastrowid
+
 
 class BarangRepository:
     def __init__(self, db: Database):
@@ -36,12 +101,15 @@ class BarangRepository:
         conn = self.db.connect()
         try:
             with conn.cursor() as cur:
-                cur.execute("""INSERT INTO masterbarang
-                    (kode_barang,nama,merk,harga_beli,harga_jual,stok)
-                    VALUES (%s,%s,%s,%s,%s,%s)""",
-                    (barang.kode_barang,barang.nama,barang.merk,
-                     barang.harga_beli,barang.harga_jual,barang.stok))
-                id_baru = cur.lastrowid
+                id_baru = _insert_get_id(
+                    cur,
+                    """INSERT INTO masterbarang
+                        (kode_barang,nama,merk,harga_beli,harga_jual,stok)
+                        VALUES (%s,%s,%s,%s,%s,%s)""",
+                    (barang.kode_barang, barang.nama, barang.merk,
+                     barang.harga_beli, barang.harga_jual, barang.stok),
+                    self.db.is_postgres,
+                )
             conn.commit()
             return id_baru
         except Exception:
@@ -116,10 +184,12 @@ class KontakRepository:
         conn = self.db.connect()
         try:
             with conn.cursor() as cur:
-                cur.execute(
+                id_baru = _insert_get_id(
+                    cur,
                     f'INSERT INTO {self.NAMA_TABEL} (nama,telepon,alamat) VALUES (%s,%s,%s)',
-                    (kontak.nama,kontak.telepon,kontak.alamat))
-                id_baru = cur.lastrowid
+                    (kontak.nama, kontak.telepon, kontak.alamat),
+                    self.db.is_postgres,
+                )
             conn.commit()
             return id_baru
         except Exception:
@@ -183,9 +253,24 @@ class LaporanRepository:
         self._schema_ready = False
 
     def ensure_schema(self):
-        """Pastikan tabel penjualan dan pembelian memiliki kolom yang sesuai schema.sql."""
+        """Pastikan tabel database siap digunakan pada PostgreSQL maupun MySQL."""
         if self._schema_ready:
             return
+        if self.db.is_postgres:
+            conn = self.db.connect()
+            try:
+                with conn.cursor() as cur:
+                    for stmt in POSTGRES_SCHEMA_DDL:
+                        cur.execute(stmt)
+                conn.commit()
+                self._schema_ready = True
+            except Exception:
+                conn.rollback()
+                raise
+            finally:
+                conn.close()
+            return
+
         ddl = {
             'penjualan': """CREATE TABLE IF NOT EXISTS penjualan (
                 id INT AUTO_INCREMENT PRIMARY KEY,
@@ -392,13 +477,14 @@ class LaporanRepository:
         if periode not in ('harian', 'bulanan', 'tahunan'):
             raise ValueError('Periode laporan harus harian, bulanan, atau tahunan')
 
+        is_pg = self.db.is_postgres
         if periode == 'harian':
             nilai_tanggal = (tanggal or hari_ini.strftime('%Y-%m-%d')).strip()
             try:
                 tgl_obj = datetime.strptime(nilai_tanggal, '%Y-%m-%d').date()
             except ValueError as err:
                 raise ValueError('Format tanggal harus YYYY-MM-DD') from err
-            where_sql = 'DATE(p.tanggal) = %s'
+            where_sql = 'p.tanggal::date = %s' if is_pg else 'DATE(p.tanggal) = %s'
             params = (tgl_obj.strftime('%Y-%m-%d'),)
             label_periode = f"{tgl_obj.day:02d} {NAMA_BULAN_ID[tgl_obj.month]} {tgl_obj.year}"
             nilai_filter = tgl_obj.strftime('%Y-%m-%d')
@@ -408,7 +494,10 @@ class LaporanRepository:
                 bln_obj = datetime.strptime(nilai_bulan, '%Y-%m').date()
             except ValueError as err:
                 raise ValueError('Format bulan harus YYYY-MM') from err
-            where_sql = 'YEAR(p.tanggal) = %s AND MONTH(p.tanggal) = %s'
+            where_sql = (
+                'EXTRACT(YEAR FROM p.tanggal)::int = %s AND EXTRACT(MONTH FROM p.tanggal)::int = %s'
+                if is_pg else 'YEAR(p.tanggal) = %s AND MONTH(p.tanggal) = %s'
+            )
             params = (bln_obj.year, bln_obj.month)
             label_periode = f"{NAMA_BULAN_ID[bln_obj.month]} {bln_obj.year}"
             nilai_filter = bln_obj.strftime('%Y-%m')
@@ -420,7 +509,7 @@ class LaporanRepository:
                     raise ValueError('Tahun di luar rentang valid')
             except ValueError as err:
                 raise ValueError('Format tahun tidak valid') from err
-            where_sql = 'YEAR(p.tanggal) = %s'
+            where_sql = 'EXTRACT(YEAR FROM p.tanggal)::int = %s' if is_pg else 'YEAR(p.tanggal) = %s'
             params = (tahun_int,)
             label_periode = f"Tahun {tahun_int}"
             nilai_filter = str(tahun_int)
@@ -477,7 +566,17 @@ class LaporanRepository:
 
                 rekap = []
                 if periode == 'harian':
-                    cur.execute(
+                    sql_harian = (
+                        f"""SELECT EXTRACT(HOUR FROM p.tanggal)::int AS grup_angka,
+                                   TO_CHAR(p.tanggal, 'HH24:00') AS label,
+                                   COUNT(*) AS total_transaksi,
+                                   COALESCE(SUM(p.jumlah), 0) AS total_unit,
+                                   COALESCE(SUM(p.total), 0) AS total_omzet
+                            FROM penjualan p
+                            WHERE {where_sql}
+                            GROUP BY EXTRACT(HOUR FROM p.tanggal), TO_CHAR(p.tanggal, 'HH24:00')
+                            ORDER BY grup_angka ASC"""
+                        if is_pg else
                         f"""SELECT HOUR(p.tanggal) AS grup_angka,
                                    CONCAT(LPAD(HOUR(p.tanggal), 2, '0'), ':00') AS label,
                                    COUNT(*) AS total_transaksi,
@@ -486,9 +585,9 @@ class LaporanRepository:
                             FROM penjualan p
                             WHERE {where_sql}
                             GROUP BY HOUR(p.tanggal)
-                            ORDER BY grup_angka ASC""",
-                        params,
+                            ORDER BY grup_angka ASC"""
                     )
+                    cur.execute(sql_harian, params)
                     rekap = [
                         {
                             'label': r['label'],
@@ -499,7 +598,17 @@ class LaporanRepository:
                         for r in cur.fetchall()
                     ]
                 elif periode == 'bulanan':
-                    cur.execute(
+                    sql_bulanan = (
+                        f"""SELECT p.tanggal::date AS grup_tanggal,
+                                   TO_CHAR(p.tanggal, 'DD/MM/YYYY') AS label,
+                                   COUNT(*) AS total_transaksi,
+                                   COALESCE(SUM(p.jumlah), 0) AS total_unit,
+                                   COALESCE(SUM(p.total), 0) AS total_omzet
+                            FROM penjualan p
+                            WHERE {where_sql}
+                            GROUP BY p.tanggal::date, TO_CHAR(p.tanggal, 'DD/MM/YYYY')
+                            ORDER BY grup_tanggal ASC"""
+                        if is_pg else
                         f"""SELECT DATE(p.tanggal) AS grup_tanggal,
                                    DATE_FORMAT(p.tanggal, '%%d/%%m/%%Y') AS label,
                                    COUNT(*) AS total_transaksi,
@@ -508,9 +617,9 @@ class LaporanRepository:
                             FROM penjualan p
                             WHERE {where_sql}
                             GROUP BY DATE(p.tanggal)
-                            ORDER BY grup_tanggal ASC""",
-                        params,
+                            ORDER BY grup_tanggal ASC"""
                     )
+                    cur.execute(sql_bulanan, params)
                     rekap = [
                         {
                             'label': r['label'],
@@ -521,7 +630,16 @@ class LaporanRepository:
                         for r in cur.fetchall()
                     ]
                 else:
-                    cur.execute(
+                    sql_tahunan = (
+                        f"""SELECT EXTRACT(MONTH FROM p.tanggal)::int AS bulan_angka,
+                                   COUNT(*) AS total_transaksi,
+                                   COALESCE(SUM(p.jumlah), 0) AS total_unit,
+                                   COALESCE(SUM(p.total), 0) AS total_omzet
+                            FROM penjualan p
+                            WHERE {where_sql}
+                            GROUP BY EXTRACT(MONTH FROM p.tanggal)
+                            ORDER BY bulan_angka ASC"""
+                        if is_pg else
                         f"""SELECT MONTH(p.tanggal) AS bulan_angka,
                                    COUNT(*) AS total_transaksi,
                                    COALESCE(SUM(p.jumlah), 0) AS total_unit,
@@ -529,9 +647,9 @@ class LaporanRepository:
                             FROM penjualan p
                             WHERE {where_sql}
                             GROUP BY MONTH(p.tanggal)
-                            ORDER BY bulan_angka ASC""",
-                        params,
+                            ORDER BY bulan_angka ASC"""
                     )
+                    cur.execute(sql_tahunan, params)
                     rows_bulan = cur.fetchall()
                     for r in rows_bulan:
                         rekap.append({
@@ -582,16 +700,20 @@ class UserRepository:
         conn = self.db.connect()
         try:
             with conn.cursor() as cur:
-                cur.execute(
-                    """CREATE TABLE IF NOT EXISTS users (
-                        id INT AUTO_INCREMENT PRIMARY KEY,
-                        username VARCHAR(50) NOT NULL UNIQUE,
-                        password_hash VARCHAR(255) NOT NULL,
-                        nama_lengkap VARCHAR(100) NOT NULL,
-                        role VARCHAR(20) NOT NULL DEFAULT 'kasir',
-                        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-                    ) ENGINE=InnoDB"""
-                )
+                if self.db.is_postgres:
+                    for stmt in POSTGRES_SCHEMA_DDL:
+                        cur.execute(stmt)
+                else:
+                    cur.execute(
+                        """CREATE TABLE IF NOT EXISTS users (
+                            id INT AUTO_INCREMENT PRIMARY KEY,
+                            username VARCHAR(50) NOT NULL UNIQUE,
+                            password_hash VARCHAR(255) NOT NULL,
+                            nama_lengkap VARCHAR(100) NOT NULL,
+                            role VARCHAR(20) NOT NULL DEFAULT 'kasir',
+                            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                        ) ENGINE=InnoDB"""
+                    )
                 cur.execute('SELECT COUNT(*) AS total FROM users')
                 row = cur.fetchone()
                 if int(row['total']) == 0:
@@ -654,12 +776,13 @@ class UserRepository:
         conn = self.db.connect()
         try:
             with conn.cursor() as cur:
-                cur.execute(
+                id_baru = _insert_get_id(
+                    cur,
                     """INSERT INTO users (username, password_hash, nama_lengkap, role)
                        VALUES (%s, %s, %s, %s)""",
                     (user.username, user.password_hash, user.nama_lengkap, user.role),
+                    self.db.is_postgres,
                 )
-                id_baru = cur.lastrowid
             conn.commit()
             return id_baru
         except Exception:
